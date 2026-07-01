@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>三角形内角和实验（停止拖动再记录）</title>
+<style>
+*{box-sizing:border-box;}
+body{font-family:"Microsoft Yahei";padding:20px;background:#f7f9fc;}
+.container{display:flex;gap:20px;align-items:flex-start;}
+.controls{width:220px;}
+button{width:100%;padding:12px;margin:8px 0;border:none;border-radius:6px;color:#fff;font-size:16px;cursor:pointer;}
+#btnAcute{background:#27ae60;}
+#btnRight{background:#2980b9;}
+#btnObtuse{background:#e74c3c;}
+#btnClear{background:#555;margin-top:10px;}
+canvas{border:2px solid #999;background:#fff;}
+.recordBox{width:340px;background:#fff;border:2px solid #777;padding:12px;border-radius:6px;}
+h3{text-align:center;margin:0 0 10px;}
+table{width:100%;border-collapse:collapse;font-size:15px;}
+th,td{border:1px solid #666;padding:7px;text-align:center;}
+th{background:#eef5ff;}
+</style>
+</head>
+<body>
+<div class="container">
+    <div class="controls">
+        <h3>三角形切换</h3>
+        <button id="btnAcute">锐角三角形</button>
+        <button id="btnRight">直角三角形</button>
+        <button id="btnObtuse">钝角三角形</button>
+        <button id="btnClear">清空全部记录</button>
+        <p style="font-size:14px;color:#444;">拖动顶点时不记录，松开鼠标自动保存数据</p>
+    </div>
+
+    <canvas id="cvs" width="600" height="500"></canvas>
+
+    <div class="recordBox">
+        <h3>实验记录表</h3>
+        <table>
+            <tr>
+                <th>序号</th>
+                <th>∠A</th>
+                <th>∠B</th>
+                <th>∠C</th>
+                <th>内角和</th>
+            </tr>
+            <tbody id="tableBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+const cvs = document.getElementById('cvs');
+const ctx = cvs.getContext('2d');
+const tableBody = document.getElementById('tableBody');
+
+let points = [
+    {x:150,y:120},
+    {x:450,y:150},
+    {x:300,y:380}
+];
+let dragIndex = -1;
+let serial = 1;
+let lastRecord = "";
+
+// 两点距离
+function dist(p1,p2){
+    let dx = p2.x - p1.x;
+    let dy = p2.y - p1.y;
+    return Math.sqrt(dx*dx + dy*dy);
+}
+
+// 获取未取整的角度
+function getRawAngle(a,b,c){
+    let cosVal = (b*b + c*c - a*a) / (2*b*c);
+    cosVal = Math.max(-1, Math.min(1, cosVal));
+    return Math.acos(cosVal) * 180 / Math.PI;
+}
+
+// 只绘图，不写入表格
+function drawOnly() {
+    ctx.clearRect(0,0,cvs.width,cvs.height);
+    let A = points[0], B = points[1], C = points[2];
+
+    let BC = dist(B,C);
+    let AC = dist(A,C);
+    let AB = dist(A,B);
+
+    let rawA = getRawAngle(BC, AB, AC);
+    let rawB = getRawAngle(AC, AB, BC);
+    let a = Math.round(rawA);
+    let b = Math.round(rawB);
+    let c = 180 - a - b;
+
+    // 绘制三角形
+    ctx.beginPath();
+    ctx.moveTo(A.x,A.y);
+    ctx.lineTo(B.x,B.y);
+    ctx.lineTo(C.x,C.y);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(100,160,255,0.2)";
+    ctx.fill();
+    ctx.strokeStyle = "#222";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 顶点红点
+    points.forEach(p=>{
+        ctx.beginPath();
+        ctx.arc(p.x,p.y,8,0,Math.PI*2);
+        ctx.fillStyle = "#ff3333";
+        ctx.fill();
+    });
+
+    // 标注角度
+    ctx.font = "bold 18px Arial";
+    ctx.fillText(`${a}°`, A.x-20, A.y-10);
+    ctx.fillText(`${b}°`, B.x+10, B.y-10);
+    ctx.fillText(`${c}°`, C.x, C.y+25);
+
+    return {a,b,c};
+}
+
+// 松开鼠标后再保存一条记录
+function saveRecord() {
+    let {a,b,c} = drawOnly();
+    let key = `${a},${b},${c}`;
+    if (key !== lastRecord) {
+        lastRecord = key;
+        let tr = document.createElement('tr');
+        tr.innerHTML = `<td>${serial}</td><td>${a}</td><td>${b}</td><td>${c}</td><td>180</td>`;
+        tableBody.appendChild(tr);
+        serial++;
+    }
+}
+
+// 鼠标按下
+cvs.onmousedown = e=>{
+    let rect = cvs.getBoundingClientRect();
+    let mx = e.clientX - rect.left;
+    let my = e.clientY - rect.top;
+    dragIndex = -1;
+    for(let i=0;i<3;i++){
+        if(dist({x:mx,y:my}, points[i]) < 12){
+            dragIndex = i;
+            break;
+        }
+    }
+};
+
+// 拖动过程：只刷新画面，不写入表格
+cvs.onmousemove = e=>{
+    if(dragIndex===-1) return;
+    let rect = cvs.getBoundingClientRect();
+    points[dragIndex].x = e.clientX - rect.left;
+    points[dragIndex].y = e.clientY - rect.top;
+    drawOnly();
+};
+
+// 鼠标抬起：写入一次数据
+cvs.onmouseup = ()=>{
+    dragIndex = -1;
+    saveRecord();
+};
+cvs.onmouseleave = ()=>{
+    dragIndex = -1;
+    saveRecord();
+};
+
+// 预设三角形
+document.getElementById('btnAcute').onclick = ()=>{
+    points = [{x:120,y:100},{x:480,y:110},{x:300,y:360}];
+    saveRecord();
+};
+document.getElementById('btnRight').onclick = ()=>{
+    points = [{x:100,y:100},{x:100,y:380},{x:460,y:380}];
+    saveRecord();
+};
+document.getElementById('btnObtuse').onclick = ()=>{
+    points = [{x:80,y:240},{x:520,y:260},{x:220,y:270}];
+    saveRecord();
+};
+
+// 清空记录
+document.getElementById('btnClear').onclick = ()=>{
+    tableBody.innerHTML = "";
+    serial = 1;
+    lastRecord = "";
+};
+
+// 初始渲染+第一条记录
+saveRecord();
+</script>
+</body>
+</html>
